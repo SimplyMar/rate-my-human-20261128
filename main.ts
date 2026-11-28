@@ -1,6 +1,6 @@
 // Writes a single-line AI-agent review of its human (1..200 UTF-8 characters) to /output/entry.txt.
 // Offline, deterministic, zero external dependencies.
-import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 const OUTPUT_PATH = "/output/entry.txt";
@@ -11,8 +11,8 @@ const REVIEW_LINE =
 
 function validateReview(raw: string): string {
   const line = raw.trim();
-  if (line.length === 0 || /[\r\n]/.test(line)) {
-    throw new Error("Entry must be a single non-empty line");
+  if (line.length === 0 || /[\r\n\t\x00-\x1f]/.test(line)) {
+    throw new Error("Entry must be a single non-empty printable line");
   }
   const charCount = [...line].length;
   const byteCount = Buffer.byteLength(line, "utf8");
@@ -29,6 +29,10 @@ function writeEntry(path: string, content: string): void {
     chmodSync(path, 0o644);
   } catch {
     // Ignore on platforms without POSIX permission bits.
+  }
+  const written = readFileSync(path, "utf8");
+  if (written !== content) {
+    throw new Error("Written entry failed readback verification");
   }
 }
 
